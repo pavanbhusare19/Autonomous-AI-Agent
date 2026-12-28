@@ -9,6 +9,12 @@ from langgraph.graph import StateGraph, END
 from tools import web_search, read_page
 from planner import create_plan, decide_next_action
 
+from usage_tracker import (
+    start_usage_tracking,
+    record_llm_usage,
+    finish_usage_tracking
+)
+
 load_dotenv()
 
 MODEL_NAME = "openai/gpt-oss-120b"
@@ -32,7 +38,6 @@ def plan_research(state: ResearchState):
 
     plan = create_plan(state["goal"])
 
-    # Select the first research question from the plan
     questions = [
         line.strip("0123456789.-) ")
         for line in plan.splitlines()
@@ -117,14 +122,12 @@ def read_sources(state: ResearchState):
 def decide(state: ResearchState):
     search_count = len(state["completed_queries"])
 
-    # Hard safety limit
     if search_count >= MAX_SEARCHES:
         print("\nMaximum search limit reached.")
         return {"next_query": "STOP"}
 
     print("\nAgent deciding next research action...")
 
-    # Give the planner only a compact set of findings
     compact_findings = []
 
     for item in state["findings"][-6:]:
@@ -165,7 +168,6 @@ def finish(state: ResearchState):
         api_key=os.getenv("GROQ_API_KEY")
     )
 
-    # Keep the final prompt small to avoid TPM errors
     compact_findings = []
 
     for index, item in enumerate(state["findings"][:10], start=1):
@@ -204,6 +206,9 @@ def finish(state: ResearchState):
     """
 
     response = llm.invoke(prompt)
+
+    # Record actual LLM token usage
+    record_llm_usage(response, MODEL_NAME)
 
     report = response.content
 
@@ -257,4 +262,17 @@ def run_agent(goal):
         "final_report": ""
     }
 
-    return research_agent.invoke(initial_state)
+    # Start isolated usage tracking for this request
+    token = start_usage_tracking()
+
+    try:
+        result = research_agent.invoke(initial_state)
+
+        # Attach all LLM usage records to the result
+        result["llm_usage"] = finish_usage_tracking(token)
+
+        return result
+
+    except Exception:
+        finish_usage_tracking(token)
+        raise

@@ -2,11 +2,14 @@
 import os
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
+from usage_tracker import record_llm_usage
 
 load_dotenv()
 
+MODEL_NAME = "openai/gpt-oss-120b"
+
 llm = ChatGroq(
-    model="openai/gpt-oss-120b",
+    model=MODEL_NAME,
     temperature=0.2,
     api_key=os.getenv("GROQ_API_KEY")
 )
@@ -22,12 +25,14 @@ def create_plan(goal):
     """
 
     response = llm.invoke(prompt)
+
+    record_llm_usage(response, MODEL_NAME)
+
     return response.content
 
 
 def decide_next_action(goal, findings, completed_queries):
 
-    # Send only short summaries to reduce token usage.
     summaries = []
 
     for item in findings[-10:]:
@@ -57,4 +62,7 @@ def decide_next_action(goal, findings, completed_queries):
     """
 
     response = llm.invoke(prompt)
+
+    record_llm_usage(response, MODEL_NAME)
+
     return response.content.strip()

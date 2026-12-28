@@ -1,3 +1,4 @@
+
 langgraph
 langchain-groq
 tavily-python
@@ -5,3 +6,7 @@ streamlit
 python-dotenv
 requests
 beautifulsoup4
+fastapi
+uvicorn
+redis
+upstash-redis
