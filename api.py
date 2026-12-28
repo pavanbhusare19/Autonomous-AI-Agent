@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, HTTPException, Header
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from upstash_redis import Redis
 
 from agent import run_agent
@@ -29,9 +29,13 @@ redis_client = Redis(
     token=os.getenv("UPSTASH_REDIS_REST_TOKEN")
 )
 
-# Model pricing must be configured using current provider pricing.
-INPUT_PRICE_PER_MILLION = float(os.getenv("INPUT_PRICE_PER_MILLION", "0"))
-OUTPUT_PRICE_PER_MILLION = float(os.getenv("OUTPUT_PRICE_PER_MILLION", "0"))
+# Model pricing
+INPUT_PRICE_PER_MILLION = float(
+    os.getenv("INPUT_PRICE_PER_MILLION", "0")
+)
+OUTPUT_PRICE_PER_MILLION = float(
+    os.getenv("OUTPUT_PRICE_PER_MILLION", "0")
+)
 
 MODEL_NAME = "openai/gpt-oss-120b"
 
@@ -67,13 +71,20 @@ app = FastAPI(
 )
 
 
+# Research request validation
 class ResearchRequest(BaseModel):
     goal: str = Field(min_length=5, max_length=2000)
 
+    @field_validator("goal", mode="before")
+    @classmethod
+    def strip_goal(cls, value):
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
 
 def get_client_ip(request: Request):
-    # Use the direct peer address. Configure trusted proxy handling
-    # explicitly when deploying behind a reverse proxy.
+    # Use the direct peer address.
     return request.client.host if request.client else "unknown"
 
 
@@ -128,7 +139,10 @@ def save_usage(result):
 @app.get("/health")
 def health():
     redis_client.ping()
-    return {"status": "healthy", "redis": "connected"}
+    return {
+        "status": "healthy",
+        "redis": "connected"
+    }
 
 
 @app.post("/api/research")
@@ -174,7 +188,10 @@ def research(payload: ResearchRequest, request: Request):
 @app.get("/admin/metrics")
 def metrics(x_admin_key: str = Header(default="")):
     if not ADMIN_API_KEY or x_admin_key != ADMIN_API_KEY:
-        raise HTTPException(status_code=401, detail="Unauthorized")
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized"
+        )
 
     with sqlite3.connect(DATABASE_PATH) as conn:
         row = conn.execute("""
