@@ -79,6 +79,7 @@ app.add_middleware(
         "http://127.0.0.1:5500",
         "http://localhost:5501",
         "http://127.0.0.1:5501",
+        "https://symphonious-mochi-bcf8f9.netlify.app",
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
