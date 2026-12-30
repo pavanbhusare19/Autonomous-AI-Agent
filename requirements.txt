@@ -10,3 +10,4 @@ fastapi
 uvicorn
 redis
 upstash-redis
+langfuse==5.4.0
